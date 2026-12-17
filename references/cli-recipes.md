@@ -33,27 +33,28 @@ shell context, and whether the active account or organization is correct.
 
 For headless/API-key login, `dw whoami` may fail because API-key login stores
 only the inference key and does not enable admin API commands. In that mode,
-validate the payload locally and run a cheap, non-interactive realtime
-inference probe before uploading or submitting jobs:
-
-The readiness probe defaults to `openai/gpt-oss-20b`, the lowest-cost available
-realtime model; set `MODEL` first to override it.
+validate the payload locally and list the live models before uploading or
+submitting jobs:
 
 ```bash
-MODEL="${MODEL:-openai/gpt-oss-20b}"
 dw files validate path/to/dataset.jsonl
 dw files stats path/to/dataset.jsonl
-dw realtime "$MODEL" "Reply with OK." --temperature 0 --max-tokens 2 --no-stream
+curl -sf -H "Authorization: Bearer $DOUBLEWORD_API_KEY" \
+  https://api.doubleword.ai/v1/models
 ```
 
 Treat the local file commands as payload checks, not authentication checks. The
-minimal realtime request is the authentication probe because it proves the
-inference key works against Doubleword. Always pass a prompt argument or pipe a
-tiny prompt so the probe cannot block waiting for input:
+`/v1/models` call is the authentication probe: it fails without a valid key,
+costs no tokens, and returns the model IDs you can use. Pick `MODEL` from that
+list; never hardcode one.
+
+To also prove inference works, send a tiny realtime request. Always pass a
+prompt argument or pipe a tiny prompt so the probe cannot block waiting for
+input:
 
 ```bash
-MODEL="${MODEL:-openai/gpt-oss-20b}"
-printf 'Reply with OK.\n' | dw realtime "$MODEL" --temperature 0 --max-tokens 2 --no-stream
+MODEL="<an id from GET /v1/models>"
+dw realtime "$MODEL" "Reply with OK." --temperature 0 --max-tokens 2 --no-stream
 ```
 
 Useful auth/account commands:
@@ -70,13 +71,21 @@ Do not run key-management commands such as `dw keys create` or
 
 ## Model Discovery
 
-Use the installed CLI to verify available model names and details. Prefer this
-over the snapshot tables in `references/models-and-pricing.md`.
+Model IDs change and models are retired, so always read them live. Any key can
+list them with `GET /v1/models`; add `?include=pricing` for prices:
+
+```bash
+curl -sf -H "Authorization: Bearer $DOUBLEWORD_API_KEY" \
+  "https://api.doubleword.ai/v1/models?include=pricing"
+```
+
+For guidance and retirement dates, fetch
+`https://docs.doubleword.ai/inference-api/models.md` and read its
+"Model deprecations" section.
 
 `dw models list` and `dw models get` require full `dw login` (platform access).
-API-key login (`dw login --api-key`) does not enable these commands — do not
-retry forever; fall back to `https://doubleword.ai/llms.txt` and
-`https://docs.doubleword.ai/llms.txt` instead.
+API-key login (`dw login --api-key`) does not enable these commands. Do not
+retry them; use `GET /v1/models` instead.
 
 ```bash
 dw models list
@@ -285,7 +294,7 @@ client = AsyncOpenAI(
 )
 
 response = await client.chat.completions.create(
-    model="openai/gpt-oss-20b",
+    model=os.environ["MODEL"],  # an id from GET /v1/models
     messages=[{"role": "user", "content": "Explain batch inference briefly."}],
 )
 ```
@@ -316,7 +325,7 @@ client = OpenAI(
 )
 
 response = client.chat.completions.create(
-    model="openai/gpt-oss-20b",
+    model=os.environ["MODEL"],  # an id from GET /v1/models with cache_pricing.enabled
     messages=[
         {
             "role": "system",

@@ -1,7 +1,7 @@
 ---
 name: doubleword
 description: Route Doubleword LLM inference and data-processing jobs across realtime, async, and batch tiers using the dw CLI or OpenAI-compatible API.
-version: 3.0.0
+version: 3.1.0
 platforms: [linux, macos]
 metadata:
   hermes:
@@ -28,16 +28,18 @@ is clearer than CLI execution.
 
 Load references only when needed:
 
-- `references/models-and-pricing.md` for selection heuristics and a pricing
-  snapshot (not the live model catalogue).
+- `references/models-and-pricing.md` for how to find live model IDs, prices
+  and retirements, and how to choose a model.
 - `references/cli-recipes.md` for exact validation, submission, status,
   retrieval, resume, SDK/Autobatcher fallback commands, and the official
   Doubleword command reference link.
 
 ## Live documentation
 
-Fetch live product and docs indexes before inventing model IDs, pricing, or
-API details this skill does not embed:
+This skill embeds no model IDs or prices. Get model IDs from
+`GET https://api.doubleword.ai/v1/models` and pricing, guidance and retirement
+dates from `https://docs.doubleword.ai/inference-api/models.md`. Fetch the live
+indexes below before inventing API details this skill does not embed:
 
 - Product / company / models overview: `https://doubleword.ai/llms.txt`
 - Docs index (CLI, prompt caching, API, models, integrations):
@@ -55,8 +57,7 @@ integrations and overview pages. Examples:
   → `https://docs.doubleword.ai/inference-api/prompt-caching.md`
 
 Use these indexes and `.md` pages for topics the skill does not embed,
-especially prompt caching, CLI details, Autobatcher, integrations, and newly
-listed models.
+especially prompt caching, CLI details, Autobatcher and integrations.
 
 ## Autobatcher (Python)
 
@@ -118,8 +119,9 @@ See `references/cli-recipes.md` for a minimal Chat Completions marker example.
    - with headless/API-key login, `dw whoami` may fail because it requires the
      admin API; instead, run local file validation plus a non-interactive,
      token-limited realtime probe such as
-     `MODEL="${MODEL:-openai/gpt-oss-20b}"; dw realtime "$MODEL" "Reply with OK." --temperature 0 --max-tokens 2 --no-stream`
-     before upload and stop if the inference probe fails.
+     `curl -sf -H "Authorization: Bearer $DOUBLEWORD_API_KEY" https://api.doubleword.ai/v1/models`
+     before upload and stop if it fails. This proves the key works and returns
+     the live model IDs at no token cost.
 2. Classify the task:
    - Realtime: single prompt, interactive lookup, or explicit immediate result.
    - Async: background work needed in the current session, medium datasets, or
@@ -136,20 +138,17 @@ See `references/cli-recipes.md` for a minimal Chat Completions marker example.
      writing that code.
 4. Select a model:
    - respect explicit user choices unless incompatible with the task;
-   - prefer live discovery: run `dw models list` (and `dw models get <id>` when
-     detail is needed). See `references/cli-recipes.md` for filters and output
-     formats;
-   - `dw models list` / `dw models get` require full `dw login` (platform
-     access). API-key login (`dw login --api-key`) does not enable models
-     commands — if listing fails, treat it as an auth/scope issue, not as
-     “no models exist”;
-   - for headless/API-key agents, skip CLI listing and fetch the two `llms.txt`
-     indexes (and the models pages they index) instead of inventing IDs from
-     the snapshot table;
+   - get the live model IDs from `GET /v1/models` (add `?include=pricing` for
+     prices). Never use a model ID from memory or an earlier run;
+   - fetch `https://docs.doubleword.ai/inference-api/models.md` for model
+     guidance and its "Model deprecations" section. Do not pick a model that is
+     being retired; if the user asks for a retired one, use its listed
+     replacement and say so;
+   - with full `dw login`, `dw models list` and `dw models get <id>` give the
+     same list (see `references/cli-recipes.md`);
    - use specialized OCR or embedding models for those task types;
-   - otherwise choose the cheapest capable model;
-   - load `references/models-and-pricing.md` only as a selection heuristic /
-     snapshot, never as the live catalogue.
+   - otherwise choose the cheapest capable model for the chosen tier;
+   - see `references/models-and-pricing.md` for the details.
 5. Prepare JSONL input for multi-request jobs:
    - include stable per-row identifiers when possible;
    - keep each file under 200 MB and 50,000 requests;
@@ -178,8 +177,9 @@ See `references/cli-recipes.md` for a minimal Chat Completions marker example.
   obscure row-level formatting issues.
 - Do not assume 24h Batch is acceptable when the user needs results during the
   current working session.
-- Do not rely on embedded pricing as authoritative for high-cost decisions;
-  verify current Doubleword pricing when exact cost matters.
+- Do not hardcode or remember model IDs or prices. Models are retired on a
+  schedule, and old IDs stop working after their retirement date. Read
+  `GET /v1/models` and the models page each time.
 
 ## Verification
 
