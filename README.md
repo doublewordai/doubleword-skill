@@ -64,8 +64,9 @@ dw whoami
 For headless/API-key login, `dw whoami` may fail because API-key credentials do
 not include admin API access. In that mode, the skill validates JSONL payloads
 locally and uses a non-interactive, token-limited realtime request, such as
-`MODEL="${MODEL:-openai/gpt-oss-20b}"; dw realtime "$MODEL" "Reply with OK." --temperature 0 --max-tokens 2 --no-stream`,
-as the inference-authentication probe before uploading or submitting jobs.
+`curl -sf -H "Authorization: Bearer $DOUBLEWORD_API_KEY" https://api.doubleword.ai/v1/models`,
+as the authentication probe before uploading or submitting jobs. The same call
+returns the live model IDs.
 
 ## What This Skill Does
 
@@ -98,9 +99,8 @@ The skill uses progressive disclosure:
 - **Level 1:** operating procedure in `SKILL.md`
 - **Level 2:** detailed command and model references under `references/`
 
-References are intentionally separate because command recipes, model tables, and
-pricing notes are detail-heavy and may change more frequently than the core
-skill procedure.
+References are separate because command recipes and model-selection notes are
+detail-heavy. Model IDs and prices are never embedded; the skill reads them live.
 
 ## Key Files
 
@@ -109,7 +109,9 @@ skill procedure.
   recipes, official command reference link, and non-blocking execution
   guardrails for agents like Hermes.
 - [`references/models-and-pricing.md`](./references/models-and-pricing.md) -
-  Model selection guidance, pricing tables, and batch limits.
+  Where to get live model IDs, prices and retirement dates, model selection
+  guidance, and batch limits. The skill embeds no model IDs or prices, so it
+  keeps working when models are added or retired.
 
 ## Requirements
 
@@ -137,8 +139,10 @@ skill procedure.
   [docs](https://docs.doubleword.ai/inference-api/autobatcher.md),
   [GitHub](https://github.com/doublewordai/autobatcher),
   [PyPI](https://pypi.org/project/autobatcher/)
-- List available models with `dw models list` when the CLI has full platform
-  login (not API-key-only auth).
+- Live model IDs: `GET https://api.doubleword.ai/v1/models` (add
+  `?include=pricing` for prices), or `dw models list` with full platform login.
+- Models, pricing and retirements:
+  [https://docs.doubleword.ai/inference-api/models.md](https://docs.doubleword.ai/inference-api/models.md)
 - `dw` CLI command reference:
   [https://doublewordai.github.io/dw/commands.html](https://doublewordai.github.io/dw/commands.html)
 
